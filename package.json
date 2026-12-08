@@ -1,0 +1,56 @@
+{
+  "name": "n8n-nodes-solar-grid-check",
+  "version": "1.0.0",
+  "description": "n8n community node for SolarGridCheck UK Solar Yield API — estimate annual kWh generation, bill savings, CO2 offset, and payback by UK postcode or region.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "solar",
+    "uk",
+    "renewable-energy",
+    "photovoltaic",
+    "solargridcheck"
+  ],
+  "license": "MIT",
+  "homepage": "https://solargridcheck.co.uk/developers",
+  "author": {
+    "name": "SolarGridCheck",
+    "email": "info@solargridcheck.co.uk",
+    "url": "https://solargridcheck.co.uk/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TaroSchenker/n8n-nodes-solar-grid-check.git"
+  },
+  "main": "dist/nodes/SolarGridCheck/SolarGridCheck.node.js",
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/nodes/SolarGridCheck/SolarGridCheck.node.js"
+    ]
+  },
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/solar-grid-check.test.mjs",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "n8n-workflow": "^1.82.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20.15"
+  },
+  "bugs": {
+    "url": "https://github.com/TaroSchenker/n8n-nodes-solar-grid-check/issues"
+  }
+}
