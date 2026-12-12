@@ -5,9 +5,11 @@ import type {
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 export const SOLAR_ESTIMATE_API_URL = 'https://solargridcheck.co.uk/api/v1/solar-estimate';
+export const ESTIMATE_DISCLAIMER =
+	'Indicative estimate only, not a formal quote, live grid capacity check, or financial advice.';
 
 export class SolarGridCheck implements INodeType {
 	description: INodeTypeDescription = {
@@ -22,8 +24,8 @@ export class SolarGridCheck implements INodeType {
 		defaults: {
 			name: 'SolarGridCheck UK',
 		},
-		inputs: ['main'],
-		outputs: ['main'],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
 		properties: [
 			{
@@ -101,18 +103,18 @@ export class SolarGridCheck implements INodeType {
 					},
 				},
 				options: [
-					{ name: 'South West', value: 'south-west' },
-					{ name: 'South East', value: 'south-east' },
-					{ name: 'London', value: 'london' },
-					{ name: 'East of England', value: 'east-of-england' },
-					{ name: 'Wales', value: 'wales' },
-					{ name: 'West Midlands', value: 'west-midlands' },
 					{ name: 'East Midlands', value: 'east-midlands' },
-					{ name: 'Yorkshire', value: 'yorkshire' },
-					{ name: 'North West', value: 'north-west' },
+					{ name: 'East of England', value: 'east-of-england' },
+					{ name: 'London', value: 'london' },
 					{ name: 'North East', value: 'north-east' },
+					{ name: 'North West', value: 'north-west' },
 					{ name: 'Northern Ireland', value: 'northern-ireland' },
 					{ name: 'Scotland', value: 'scotland' },
+					{ name: 'South East', value: 'south-east' },
+					{ name: 'South West', value: 'south-west' },
+					{ name: 'Wales', value: 'wales' },
+					{ name: 'West Midlands', value: 'west-midlands' },
+					{ name: 'Yorkshire', value: 'yorkshire' },
 				],
 				default: 'london',
 				description: 'UK region slug for regional solar specific yield lookup',
@@ -134,10 +136,10 @@ export class SolarGridCheck implements INodeType {
 				name: 'orientation',
 				type: 'options',
 				options: [
+					{ name: 'East', value: 'east' },
 					{ name: 'South', value: 'south' },
 					{ name: 'South-East', value: 'southeast' },
 					{ name: 'South-West', value: 'southwest' },
-					{ name: 'East', value: 'east' },
 					{ name: 'West', value: 'west' },
 				],
 				default: 'south',
@@ -205,7 +207,7 @@ export class SolarGridCheck implements INodeType {
 				})) as IDataObject;
 
 				returnData.push({
-					json: response,
+					json: { ...response, disclaimer: ESTIMATE_DISCLAIMER },
 					pairedItem: { item: i },
 				});
 			} catch (error) {
@@ -219,7 +221,7 @@ export class SolarGridCheck implements INodeType {
 					continue;
 				}
 				if (error instanceof NodeOperationError) {
-					throw error;
+					throw new NodeOperationError(this.getNode(), error.message, { itemIndex: i });
 				}
 				throw new NodeOperationError(
 					this.getNode(),

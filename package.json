@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-solar-grid-check",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "n8n community node for SolarGridCheck UK Solar Yield API — estimate annual kWh generation, bill savings, CO2 offset, and payback by UK postcode or region.",
   "keywords": [
     "n8n-community-node-package",
