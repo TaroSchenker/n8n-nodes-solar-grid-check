@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-solar-grid-check",
-  "version": "1.0.1",
-  "description": "n8n community node for SolarGridCheck UK Solar Yield API — estimate annual kWh generation, bill savings, CO2 offset, and payback by UK postcode or region.",
+  "version": "1.1.0",
+  "description": "n8n community node for SolarGridCheck UK solar PV yield estimates, 12-region benchmarks, DESNZ 2026 CO2 offsets, and UK home battery sizing (1-15 kWh)",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
@@ -9,18 +9,22 @@
     "uk",
     "renewable-energy",
     "photovoltaic",
+    "home-battery",
     "solargridcheck"
   ],
   "license": "MIT",
   "homepage": "https://solargridcheck.co.uk/developers",
   "author": {
-    "name": "SolarGridCheck",
-    "email": "info@solargridcheck.co.uk",
+    "name": "SolarGridCheck (Known by One, LLC)",
+    "email": "contact@solargridcheck.co.uk",
     "url": "https://solargridcheck.co.uk/"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/TaroSchenker/n8n-nodes-solar-grid-check.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TaroSchenker/n8n-nodes-solar-grid-check/issues"
   },
   "main": "dist/nodes/SolarGridCheck/SolarGridCheck.node.js",
   "files": [
@@ -32,25 +36,23 @@
       "dist/nodes/SolarGridCheck/SolarGridCheck.node.js"
     ]
   },
+  "engines": {
+    "node": ">=20.15.0"
+  },
   "scripts": {
-    "build": "tsc && node scripts/copy-assets.mjs",
+    "build": "rm -rf dist && tsc && node scripts/copy-assets.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/solar-grid-check.test.mjs",
-    "prepublishOnly": "npm run build && npm test"
+    "test": "npm run build && node --test test/SolarGridCheck.node.test.mjs",
+    "test:live": "npm run build && SGC_LIVE_TEST=1 node --test test/SolarGridCheck.node.test.mjs",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {},
-  "peerDependencies": {
-    "n8n-workflow": "*"
-  },
   "devDependencies": {
-    "@types/node": "^20.19.0",
+    "@types/node": "^22.0.0",
     "n8n-workflow": "^1.82.0",
     "typescript": "^5.8.0"
   },
-  "engines": {
-    "node": ">=20.15"
-  },
-  "bugs": {
-    "url": "https://github.com/TaroSchenker/n8n-nodes-solar-grid-check/issues"
+  "peerDependencies": {
+    "n8n-workflow": "*"
   }
 }

@@ -1,6 +1,6 @@
 {
   "node": "n8n-nodes-solar-grid-check.solarGridCheck",
-  "nodeVersion": "1.0",
+  "nodeVersion": "1.1",
   "codexVersion": "1.0",
   "categories": ["Utility", "Sales", "Data & Storage"],
   "resources": {
@@ -10,5 +10,5 @@
       }
     ]
   },
-  "alias": ["solar", "uk solar", "pv", "kwh", "solargridcheck", "postcode"]
+  "alias": ["solar", "uk solar", "pv", "kwh", "battery", "solargridcheck", "postcode"]
 }

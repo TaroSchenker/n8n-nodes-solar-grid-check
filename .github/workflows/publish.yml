@@ -1,4 +1,4 @@
-name: Publish n8n-nodes-solar-grid-check
+name: Publish n8n Community Node
 
 on:
   release:
@@ -30,9 +30,9 @@ jobs:
             npm install
           fi
 
-      - name: Build and test
+      - name: Typecheck, build, and test
         run: |
-          npm run build
+          npm run typecheck
           npm test
 
       - name: Publish to npm with provenance
