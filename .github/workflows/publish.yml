@@ -35,7 +35,8 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Update npm (trusted publishing needs npm 11.5.1+)
+        run: npm install -g npm@latest
+
       - name: Publish to npm with provenance
         run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
