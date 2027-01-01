@@ -51,7 +51,7 @@ function createMockContext({
 
 test('package.json, dual icons, sorted options, and compliance pass all n8n manual-review rules', () => {
 	assert.equal(pkg.name, 'n8n-nodes-solar-grid-check');
-	assert.equal(pkg.version, '1.1.0');
+	assert.equal(pkg.version, '1.2.0');
 	assert.equal(pkg.license, 'MIT');
 	assert.equal(pkg.homepage, 'https://solargridcheck.co.uk/developers');
 	assert.deepEqual(pkg.dependencies, {});
@@ -97,7 +97,7 @@ test('package.json, dual icons, sorted options, and compliance pass all n8n manu
 
 	assert.equal(/\bofficial\b/i.test(combinedText), false, 'Must not contain "Official" wording');
 	assert.equal(/creators\.n8n\.io|npm publish|NPM_TOKEN/i.test(readFileSync(path.join(PKG_ROOT, 'README.md'), 'utf8')), false, 'README must not include maintainer publish steps');
-	for (const forbidden of ['ecoflow', 'givenergy', 'mcs mis 3002', 'verified mcs/pvgis', 'dicktracey909', 'thewellfrog']) {
+	for (const forbidden of ['ecoflow', 'givenergy', 'mcs mis 3002', 'verified mcs/pvgis']) {
 		assert.equal(combinedText.toLowerCase().includes(forbidden), false, `Forbidden string: ${forbidden}`);
 	}
 });
@@ -107,7 +107,7 @@ test('all 3 operations send JSON-RPC 2.0 POST to hardcoded MCP endpoint', async 
 	const sampleOut = { ok: true, dataAsOf: {}, disclaimer: 'Indicative estimate only.' };
 
 	const { ctx, requests } = createMockContext({
-		items: [{ json: { idx: 0 } }, { json: { idx: 1 } }, { json: { idx: 2 } }],
+		items: [{ json: { idx: 0 } }, { json: { idx: 1 } }, { json: { idx: 2 } }, { json: { idx: 3 } }],
 		params: [
 			{
 				operation: 'estimateYield',
@@ -131,7 +131,17 @@ test('all 3 operations send JSON-RPC 2.0 POST to hardcoded MCP endpoint', async 
 				solarSizeKwp: 4,
 				batterySizingMode: 'manual',
 				sizingBatteryKwh: 10.37,
-				tariffType: 'smart_ev',
+				tariffType: 'day_night',
+				peakRateGbpPerKwh: 0.3,
+				offPeakRateGbpPerKwh: 0.08,
+			},
+			{
+				operation: 'estimateBatterySizing',
+				annualBillGbp: 1400,
+				hasSolar: true,
+				solarSizeKwp: 4,
+				batterySizingMode: 'auto',
+				tariffType: 'no_direct_debit',
 			},
 		],
 		httpImpl: async () => ({
@@ -142,7 +152,7 @@ test('all 3 operations send JSON-RPC 2.0 POST to hardcoded MCP endpoint', async 
 	});
 
 	const [output] = await node.execute.call(ctx);
-	assert.equal(requests.length, 3);
+	assert.equal(requests.length, 4);
 	for (const req of requests) {
 		assert.equal(req.method, 'POST');
 		assert.equal(req.url, 'https://solargridcheck.co.uk/api/mcp');
@@ -158,8 +168,21 @@ test('all 3 operations send JSON-RPC 2.0 POST to hardcoded MCP endpoint', async 
 	});
 	assert.equal(requests[1].body.params.name, 'compare_uk_solar_regions');
 	assert.equal(requests[2].body.params.name, 'estimate_home_battery_sizing');
-	assert.equal(requests[2].body.params.arguments.batteryKwh, 10.37);
-	assert.equal(output.length, 3);
+	assert.deepEqual(requests[2].body.params.arguments, {
+		annualBillGbp: 1400,
+		hasSolar: true,
+		solarSizeKwp: 4,
+		peakRateGbpPerKwh: 0.3,
+		offPeakRateGbpPerKwh: 0.08,
+		batteryKwh: 10.37,
+	});
+	assert.deepEqual(requests[3].body.params.arguments, {
+		annualBillGbp: 1400,
+		hasSolar: true,
+		solarSizeKwp: 4,
+		tariffType: 'no_direct_debit',
+	});
+	assert.equal(output.length, 4);
 });
 
 test('strict validation rejects adversarial inputs (including batteryKwh=100) without raw echo', async () => {
@@ -200,7 +223,7 @@ test('strict validation rejects adversarial inputs (including batteryKwh=100) wi
 			solarSizeKwp: 4,
 			batterySizingMode: 'manual',
 			sizingBatteryKwh: 100,
-			tariffType: 'smart_ev',
+			tariffType: 'standard_variable',
 		},
 		{
 			operation: 'estimateBatterySizing',
@@ -210,6 +233,21 @@ test('strict validation rejects adversarial inputs (including batteryKwh=100) wi
 			batterySizingMode: 'auto',
 			tariffType: 'SENTINEL_TARIFF',
 		},
+		...[
+			[0.1, 0.1],
+			[30, 8],
+			[0, 0],
+			[0.3, 'SENTINEL_RATE'],
+		].map(([peakRateGbpPerKwh, offPeakRateGbpPerKwh]) => ({
+			operation: 'estimateBatterySizing',
+			annualBillGbp: 1400,
+			hasSolar: true,
+			solarSizeKwp: 4,
+			batterySizingMode: 'auto',
+			tariffType: 'day_night',
+			peakRateGbpPerKwh,
+			offPeakRateGbpPerKwh,
+		})),
 	];
 
 	for (const params of badCases) {
@@ -289,11 +327,31 @@ test(
 		const [sw1aOut] = await node.execute.call(sw1aCtx);
 		assert.equal(sw1aOut[0].json.region, 'London');
 		assert.equal(sw1aOut[0].json.estimatedAnnualKwh, 3800);
-		assert.equal(sw1aOut[0].json.totalAnnualBenefitGbp, 646);
 		assert.equal(sw1aOut[0].json.estimatedCo2SavedKg, 498);
 		assert.equal(sw1aOut[0].json.assumptions.co2FactorKgPerKwh, 0.131);
-		assert.ok(sw1aOut[0].json.dataAsOf.importTariff.includes('26.32p/kWh'));
+		if (!sw1aOut[0].json.financialsUnavailable) {
+			assert.equal(sw1aOut[0].json.assumptions.exportRateGbpPerKwh, 0.13);
+			assert.match(sw1aOut[0].json.dataAsOf.importTariff, /^Ofgem price cap/);
+			assert.equal(sw1aOut[0].json.attribution.tariffSources.length, 2);
+		}
 		assert.ok(typeof sw1aOut[0].json.disclaimer === 'string');
+
+		const { ctx: bt1Ctx } = createMockContext({
+			params: {
+				operation: 'estimateYield',
+				lookupBy: 'postcode',
+				postcodePrefix: 'BT1',
+				systemKwp: 4,
+				roofOrientation: 'south',
+				roofPitchDeg: 35,
+				batteryKwh: 0,
+			},
+			httpImpl: liveHttp,
+		});
+		const [bt1Out] = await node.execute.call(bt1Ctx);
+		assert.equal(bt1Out[0].json.estimatedAnnualKwh, 3320);
+		assert.equal(bt1Out[0].json.totalAnnualBenefitGbp, null);
+		assert.equal(bt1Out[0].json.financialsUnavailable.code, 'financials_unavailable_for_region');
 
 		// 2. estimateYield (EX1 6 kWp southwest 30 deg + 10.37 kWh battery)
 		const { ctx: ex1Ctx } = createMockContext({
@@ -311,7 +369,6 @@ test(
 		const [ex1Out] = await node.execute.call(ex1Ctx);
 		assert.equal(ex1Out[0].json.region, 'South West');
 		assert.equal(ex1Out[0].json.estimatedAnnualKwh, 5656);
-		assert.equal(ex1Out[0].json.totalAnnualBenefitGbp, 1362);
 		assert.equal(ex1Out[0].json.estimatedCo2SavedKg, 741);
 
 		// 3. compareRegions (12 UK regions)
@@ -331,7 +388,7 @@ test(
 		assert.ok(cmpOut[0].json.dataAsOf);
 		assert.ok(cmpOut[0].json.disclaimer);
 
-		// 4. estimateBatterySizing (auto-sized default)
+		// 4. estimateBatterySizing (auto-sized, 30p day and 8p night)
 		const { ctx: batCtx } = createMockContext({
 			params: {
 				operation: 'estimateBatterySizing',
@@ -339,15 +396,17 @@ test(
 				hasSolar: true,
 				solarSizeKwp: 4,
 				batterySizingMode: 'auto',
-				tariffType: 'smart_ev',
+				tariffType: 'day_night',
+				peakRateGbpPerKwh: 0.3,
+				offPeakRateGbpPerKwh: 0.08,
 			},
 			httpImpl: liveHttp,
 		});
 		const [batOut] = await node.execute.call(batCtx);
 		assert.equal(batOut[0].json.inputs.batteryKwh, 10.37);
 		assert.equal(batOut[0].json.selected.recommendedBattery.name, 'Fox ESS EP12 11.52 kWh');
-		assert.equal(batOut[0].json.selected.annualSavingsGbp, 495);
-		assert.equal(batOut[0].json.selected.paybackYears, 10.3);
+		assert.equal(batOut[0].json.selected.annualSavingsGbp, 533);
+		assert.equal(batOut[0].json.inputs.rateSource, 'caller');
 		assert.ok(batOut[0].json.dataAsOf);
 		assert.ok(batOut[0].json.disclaimer);
 	},

@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-solar-grid-check",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "n8n community node for SolarGridCheck UK solar PV yield estimates, 12-region benchmarks, DESNZ 2026 CO2 offsets, and UK home battery sizing (1-15 kWh)",
   "keywords": [
     "n8n-community-node-package",

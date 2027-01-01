@@ -3,9 +3,9 @@
 An n8n community node for [SolarGridCheck](https://solargridcheck.co.uk/) providing UK solar PV yield estimates across all 121 UK postcode areas and 12 UK regions, 12-region benchmark comparisons, DESNZ 2026 CO2 offset calculations (`0.131 kgCO2e/kWh`), and UK home battery sizing (`1–15 kWh`).
 
 - **Zero runtime dependencies** (`dependencies: {}` — uses n8n's built-in `this.helpers.httpRequest` only)
-- **No API key required** — connects directly to SolarGridCheck's public, stateless Streamable HTTP MCP v1.0.1 endpoint (`https://solargridcheck.co.uk/api/mcp`)
+- **No API key required** — connects directly to SolarGridCheck's public, stateless Streamable HTTP MCP endpoint (`https://solargridcheck.co.uk/api/mcp`)
 - **AI Agent ready** (`usableAsTool: true`)
-- **Timestamped outputs** — every response includes `dataAsOf` (Ofgem Oct–Dec 2026 `26.32p/kWh` cap and DESNZ 2026 `0.131 kgCO2e/kWh` carbon factor) and an indicative-estimate disclaimer
+- **Timestamped outputs** — every response includes `dataAsOf` (the Ofgem price cap for the day, Ofgem's average SEG payment and the DESNZ 2026 `0.131 kgCO2e/kWh` carbon factor), `attribution` with the Open Government Licence credits, and an indicative-estimate disclaimer
 
 ## Installation
 
@@ -59,8 +59,10 @@ Calls `estimate_home_battery_sizing` on `POST https://solargridcheck.co.uk/api/m
 - **Solar PV Size (kWp)** *(required)*: `0` to `50` (default `4`)
 - **Battery Sizing Mode** *(required)*: `Auto-Size From Annual Usage` or `Specify Target Battery Capacity (1-15 kWh)`
 - **Target Battery Capacity (kWh)** *(required when Manual mode)*: `1` to `15` kWh for a single installed home battery
-- **UK Electricity Tariff** *(required)*: `Smart EV Tariff (28p day / 8p night)`, `Standard Variable — Ofgem Oct–Dec 2026 Cap (26.32p/kWh)`, `Fixed Tariff (24p/kWh flat)`, or `Standard Variable — No Direct Debit (27.6p/kWh)`
-- **Returns:** Selected battery capacity, matched UK installed battery hardware, indicative annual and monthly savings, payback years, 10-year net savings, self-consumption percentage, sizing comparison table, `dataAsOf`, and `disclaimer`.
+- **Electricity Rates** *(required)*: `Ofgem Price Cap, Paid by Direct Debit` (default), `Ofgem Price Cap, No Direct Debit`, `Own Day and Night Rates`, or `Own Flat Rate`. The price cap is the Great Britain average for the day of the call.
+- **Day Rate (GBP per kWh)** *(required with own rates)*: `0.01` to `1` (30p is `0.30`)
+- **Night Rate (GBP per kWh)** *(required with own day and night rates)*: `0` to `1`, lower than the day rate
+- **Returns:** Selected battery capacity, matched UK installed battery hardware, indicative annual and monthly savings, payback years, 10-year net savings, self-consumption percentage, sizing comparison table, `tariffNote`, `dataAsOf`, and `disclaimer`.
 
 ## Worked JSON Input/Output Examples
 
@@ -86,29 +88,28 @@ Calls `estimate_home_battery_sizing` on `POST https://solargridcheck.co.uk/api/m
   "pitch": 35,
   "specificYieldKwhPerKwp": 950,
   "estimatedAnnualKwh": 3800,
-  "estimatedAnnualSavingsGbp": 646,
+  "estimatedAnnualSavingsGbp": 756,
   "estimatedCo2SavedKg": 498,
   "paybackRangeYears": {
-    "min": 7.7,
-    "max": 10.2
+    "min": 6.6,
+    "max": 8.7
   },
-  "annualBillSavingsGbp": 350,
-  "annualSegExportGbp": 296,
-  "totalAnnualBenefitGbp": 646,
+  "annualBillSavingsGbp": 435,
+  "annualSegExportGbp": 321,
+  "totalAnnualBenefitGbp": 756,
   "selfConsumptionPercent": 35,
   "batteryKwh": 0,
   "assumptions": {
     "profile": "domestic",
-    "importRateGbpPerKwh": 0.2632,
-    "exportRateGbpPerKwh": 0.12,
+    "importRateGbpPerKwh": 0.3269,
+    "exportRateGbpPerKwh": 0.13,
     "co2FactorKgPerKwh": 0.131,
     "installedCostRangeGbp": { "low": 5000, "high": 6600 }
   },
   "dataAsOf": {
-    "importTariff": "Ofgem price cap Oct-Dec 2026: 26.32p/kWh, 0% VAT (valid to 31 Dec 2026)",
-    "smartTariff": "Smart EV tariff 28p day / 8p night: June 2026",
-    "segExport": "SEG export 12p/kWh typical: March 2026",
-    "batteryPricesChecked": "23 September 2026",
+    "importTariff": "Ofgem price cap Jan-Mar 2027, Great Britain Direct Debit average: 32.69p/kWh, 0% VAT (valid to 31 Mar 2027)",
+    "segExport": "SEG export 13p/kWh: average payment to solar up to 4 kW, Apr 2025-Mar 2026 (13.2p), calculated from Figure 4.3 of Ofgem's SEG annual report and rounded down",
+    "batteryPricesChecked": "22 December 2026",
     "carbonFactor": "DESNZ GHG conversion factors 2026 (published June 2026)",
     "regionalYields": "SolarGridCheck regional benchmark yields, compared with PVGIS 5.3 on 11 December 2026"
   },
@@ -138,25 +139,25 @@ Calls `estimate_home_battery_sizing` on `POST https://solargridcheck.co.uk/api/m
       "regionSlug": "south-west",
       "specificYieldKwhPerKwp": 985,
       "estimatedAnnualKwh": 3940,
-      "totalAnnualBenefitGbp": 670,
+      "totalAnnualBenefitGbp": 784,
       "estimatedCo2SavedKg": 516,
-      "paybackRangeYears": { "min": 7.5, "max": 9.9 }
+      "paybackRangeYears": { "min": 6.4, "max": 8.4 }
     },
     {
       "region": "Scotland",
       "regionSlug": "scotland",
       "specificYieldKwhPerKwp": 790,
       "estimatedAnnualKwh": 3160,
-      "totalAnnualBenefitGbp": 538,
+      "totalAnnualBenefitGbp": 629,
       "estimatedCo2SavedKg": 414,
-      "paybackRangeYears": { "min": 9.3, "max": 12.3 }
+      "paybackRangeYears": { "min": 7.9, "max": 10.5 }
     }
   ],
   "source": "https://solargridcheck.co.uk/developers"
 }
 ```
 
-### Example 3: Estimate UK Home Battery Sizing (£1,400/yr Bill, 4 kWp Solar, Smart EV Tariff)
+### Example 3: Estimate UK Home Battery Sizing (£1,400/yr Bill, 4 kWp Solar, 30p Day and 8p Night)
 
 **Node configuration:**
 - **Operation:** `Estimate UK Home Battery Sizing`
@@ -164,7 +165,9 @@ Calls `estimate_home_battery_sizing` on `POST https://solargridcheck.co.uk/api/m
 - **Has Rooftop Solar PV:** `true`
 - **Solar PV Size (kWp):** `4`
 - **Battery Sizing Mode:** `Auto-Size From Annual Usage`
-- **UK Electricity Tariff:** `Smart EV Tariff (28p day / 8p night)`
+- **Electricity Rates:** `Own Day and Night Rates`
+- **Day Rate (GBP per kWh):** `0.30`
+- **Night Rate (GBP per kWh):** `0.08`
 
 **Sample output (abbreviated):**
 ```json
@@ -174,33 +177,44 @@ Calls `estimate_home_battery_sizing` on `POST https://solargridcheck.co.uk/api/m
     "hasSolar": true,
     "solarSizeKwp": 4,
     "batteryKwh": 10.37,
-    "tariffType": "smart_ev"
+    "tariffType": null,
+    "tariffLabel": "Rates supplied by the caller",
+    "rateSource": "caller",
+    "peakRateGbpPerKwh": 0.3,
+    "offPeakRateGbpPerKwh": 0.08
   },
+  "tariffNote": null,
   "selected": {
-    "annualSavingsGbp": 495,
-    "monthlySavingsGbp": 41,
-    "paybackYears": 10.3,
-    "tenYearNetSavingsGbp": -620,
+    "annualSavingsGbp": 533,
+    "monthlySavingsGbp": 44,
+    "paybackYears": 9,
+    "tenYearNetSavingsGbp": 22,
     "selfConsumptionPercent": 94,
     "recommendedBattery": {
       "name": "Fox ESS EP12 11.52 kWh",
       "brand": "Fox ESS",
       "usableCapacity": "10.37 kWh",
-      "costRangeGbp": { "low": 4400, "high": 5750 }
+      "costRangeGbp": { "low": 4300, "high": 5250 }
     }
   },
   "dataAsOf": {
-    "importTariff": "Ofgem price cap Oct-Dec 2026: 26.32p/kWh, 0% VAT (valid to 31 Dec 2026)",
+    "segExport": "SEG export 13p/kWh: average payment to solar up to 4 kW, Apr 2025-Mar 2026 (13.2p), calculated from Figure 4.3 of Ofgem's SEG annual report and rounded down",
     "carbonFactor": "DESNZ GHG conversion factors 2026 (published June 2026)"
   }
 }
 ```
+
+## Northern Ireland and missing rates
+
+The Ofgem price cap and the Smart Export Guarantee cover Great Britain only. For a Northern Ireland postcode or region the money fields and `paybackRangeYears` are `null`, and `financialsUnavailable` gives the reason. They are also `null` on a day for which the service holds no price cap rate. Check for `null` before using a money field in a later node.
 
 ## Compatibility
 
 Tested with n8n v1.x+ (`n8nNodesApiVersion: 1`, Node.js >= 20.15.0).
 
 ## Disclaimer
+
+Results contain Ofgem and DESNZ information © Crown copyright, licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
 Indicative estimate only, not a formal quote, live grid capacity check, valuation, connection offer, or financial advice. SolarGridCheck (operated by Known by One, LLC) is not a solar developer, installer, land agent, or financial, tax, or legal adviser.
 

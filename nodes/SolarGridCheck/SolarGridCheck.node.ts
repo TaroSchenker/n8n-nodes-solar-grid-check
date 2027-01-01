@@ -28,7 +28,8 @@ const ALLOWED_REGIONS = new Set([
 	'west-midlands',
 	'yorkshire',
 ]);
-const ALLOWED_TARIFFS = new Set(['fixed', 'no_direct_debit', 'smart_ev', 'standard_variable']);
+// Workflows saved with version 1.1.0 can still hold 'fixed' or 'smart_ev'. The server answers those at the price cap.
+const ALLOWED_RATES = new Set(['day_night', 'fixed', 'flat', 'no_direct_debit', 'smart_ev', 'standard_variable']);
 const SAFE_POSTCODE_RE = /^[A-Za-z0-9 ]{1,40}$/;
 
 interface JsonRpcEnvelope {
@@ -96,7 +97,7 @@ export class SolarGridCheck implements INodeType {
 						name: 'Estimate UK Home Battery Sizing',
 						value: 'estimateBatterySizing',
 						description:
-							'Estimate single-unit UK home battery sizing (1-15 kWh), self-consumption uplift, smart-tariff savings, payback, and matched UK hardware',
+							'Estimate single-unit UK home battery sizing (1-15 kWh), self-consumption uplift, savings at the cap or your own rates, payback, and matched UK hardware',
 						action: 'Estimate UK home battery sizing',
 					},
 					{
@@ -339,7 +340,7 @@ export class SolarGridCheck implements INodeType {
 					'Target usable capacity for a single installed UK home battery (strictly 1 to 15 kWh)',
 			},
 			{
-				displayName: 'UK Electricity Tariff',
+				displayName: 'Electricity Rates',
 				name: 'tariffType',
 				type: 'options',
 				required: true,
@@ -349,13 +350,54 @@ export class SolarGridCheck implements INodeType {
 					},
 				},
 				options: [
-					{ name: 'Fixed Tariff (24p/kWh flat)', value: 'fixed' },
-					{ name: 'Smart EV Tariff (28p day / 8p night)', value: 'smart_ev' },
-					{ name: 'Standard Variable — No Direct Debit (27.6p/kWh)', value: 'no_direct_debit' },
-					{ name: 'Standard Variable — Ofgem Oct–Dec 2026 Cap (26.32p/kWh)', value: 'standard_variable' },
+					{ name: 'Ofgem Price Cap, No Direct Debit', value: 'no_direct_debit' },
+					{ name: 'Ofgem Price Cap, Paid by Direct Debit', value: 'standard_variable' },
+					{ name: 'Own Day and Night Rates', value: 'day_night' },
+					{ name: 'Own Flat Rate', value: 'flat' },
 				],
-				default: 'smart_ev',
-				description: 'UK electricity tariff profile used for solar self-consumption and night-charging estimates',
+				default: 'standard_variable',
+				description:
+					'Use the Ofgem price cap for today (Great Britain average) or the rates on the electricity bill. Charging at night only counts as a saving with own day and night rates.',
+			},
+			{
+				displayName: 'Day Rate (GBP per kWh)',
+				name: 'peakRateGbpPerKwh',
+				type: 'number',
+				required: true,
+				typeOptions: {
+					minValue: 0.01,
+					maxValue: 1,
+					numberPrecision: 4,
+				},
+				displayOptions: {
+					show: {
+						operation: ['estimateBatterySizing'],
+						tariffType: ['day_night', 'flat'],
+					},
+				},
+				default: 0.3,
+				description:
+					'Day (or only) electricity rate from the bill in GBP per kWh: 30p is 0.30',
+			},
+			{
+				displayName: 'Night Rate (GBP per kWh)',
+				name: 'offPeakRateGbpPerKwh',
+				type: 'number',
+				required: true,
+				typeOptions: {
+					minValue: 0,
+					maxValue: 1,
+					numberPrecision: 4,
+				},
+				displayOptions: {
+					show: {
+						operation: ['estimateBatterySizing'],
+						tariffType: ['day_night'],
+					},
+				},
+				default: 0.08,
+				description:
+					'Night rate of the same tariff in GBP per kWh: 8p is 0.08. Must be lower than the day rate.',
 			},
 		],
 	};
@@ -494,10 +536,10 @@ export class SolarGridCheck implements INodeType {
 					const tariffType = String(this.getNodeParameter('tariffType', i) || '')
 						.trim()
 						.toLowerCase();
-					if (!ALLOWED_TARIFFS.has(tariffType)) {
+					if (!ALLOWED_RATES.has(tariffType)) {
 						throw new NodeOperationError(
 							this.getNode(),
-							'UK Electricity Tariff must be one of: fixed, no_direct_debit, smart_ev, standard_variable.',
+							'Electricity Rates must be one of: day_night, flat, no_direct_debit, standard_variable.',
 							{ itemIndex: i },
 						);
 					}
@@ -510,8 +552,35 @@ export class SolarGridCheck implements INodeType {
 						annualBillGbp,
 						hasSolar: rawHasSolar,
 						solarSizeKwp,
-						tariffType,
 					};
+
+					if (tariffType === 'day_night' || tariffType === 'flat') {
+						const peakRate = validateNumberRange(
+							this.getNodeParameter('peakRateGbpPerKwh', i),
+							'Day Rate (GBP per kWh)',
+							0.01,
+							1,
+						);
+						toolArguments.peakRateGbpPerKwh = peakRate;
+						if (tariffType === 'day_night') {
+							const offPeakRate = validateNumberRange(
+								this.getNodeParameter('offPeakRateGbpPerKwh', i),
+								'Night Rate (GBP per kWh)',
+								0,
+								1,
+							);
+							if (offPeakRate >= peakRate) {
+								throw new NodeOperationError(
+									this.getNode(),
+									'Night Rate (GBP per kWh) must be lower than Day Rate (GBP per kWh).',
+									{ itemIndex: i },
+								);
+							}
+							toolArguments.offPeakRateGbpPerKwh = offPeakRate;
+						}
+					} else {
+						toolArguments.tariffType = tariffType;
+					}
 
 					if (batterySizingMode === 'manual') {
 						toolArguments.batteryKwh = validateNumberRange(
@@ -586,7 +655,7 @@ export class SolarGridCheck implements INodeType {
 						toolName === 'estimate_uk_solar_yield'
 							? 'Could not estimate UK solar yield for the supplied postcode or region parameters.'
 							: toolName === 'estimate_home_battery_sizing'
-								? 'Could not estimate UK home battery sizing. Check annual bill, solar size, battery capacity (1-15 kWh), and tariff.'
+								? 'Could not estimate UK home battery sizing. Check annual bill, solar size, battery capacity (1-15 kWh), and rates. If you chose the Ofgem price cap, try your own rates.'
 								: 'Could not compare UK solar regions for the supplied system parameters.';
 					throw new NodeOperationError(this.getNode(), errMsg, { itemIndex: i });
 				}
